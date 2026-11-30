@@ -1,0 +1,12 @@
+# Controlled tag vocabulary: one spelling per concept (always `postgresql`,
+# never `postgres`). A tag used in a note but missing here makes the build warn.
+# New tags are proposed during review and added here in the same commit.
+
+tags:
+  - python
+  - descriptor
+  - data-model
+  - django
+  - postgresql
+  - concurrency
+  - transaction

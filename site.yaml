@@ -1,0 +1,41 @@
+# Site-wide settings. Everything the templates and build.py need to know
+# about the site lives here, so changing a name or a link is a one-line edit.
+
+site:
+  name: نوکجو
+  name_en: nok-jo
+  url: https://nokjo.ir
+  lang: fa
+  description: یادداشت‌های شخصی احسان برغمدی از مطالبی که در مسیر برنامه‌نویسی یاد می‌گیرد؛ موضوع‌محور، نه کتاب‌محور.
+  tagline: "کد بزن، یاد بگیر، اشتباه کن، دوباره بساز و شاد باش. 😉"
+
+author:
+  name: احسان برغمدی
+  name_en: Ehsan Barghamadi
+  portfolio_url: https://ehsanbarghamadi.ir/fa/
+  contact_url: https://ehsanbarghamadi.ir/fa/#contact
+  github_url: https://github.com/EhsanBarghamadi
+
+repo:
+  url: https://github.com/nok-jo/nok-jo.github.io
+  issues_url: https://github.com/nok-jo/nok-jo.github.io/issues
+
+# One category = one folder under content/. The folder name must equal `slug`.
+# The order here is the order of sections on the home page and in the menu.
+# A category with no notes is not shown anywhere.
+categories:
+  - slug: python
+    title: پایتون
+    description: مفاهیم خود زبان؛ چیزهایی که پشت صحنه‌ی پایتون اتفاق می‌افته.
+  - slug: database
+    title: پایگاه‌داده
+    description: تراکنش، قفل، ایندکس و مسائل کار با داده.
+  - slug: architecture
+    title: معماری
+    description: تصمیم‌های طراحی و ساختار سیستم.
+  - slug: testing
+    title: تست‌نویسی
+    description: چطور مطمئن بشیم کد درست کار می‌کنه.
+  - slug: tools
+    title: ابزارها
+    description: ابزارهای روزمره‌ی برنامه‌نویسی؛ مثل Git و Docker.
