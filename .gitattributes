@@ -1,0 +1,8 @@
+# One line-ending style in the repo, whatever OS the file was written on.
+* text=auto eol=lf
+
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
