@@ -4,8 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site.name }}{% endblock %}</title>
+
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#f8f8f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e11" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/static/img/favicon.png" type="image/png" sizes="48x48">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+
+  {# Apply a saved theme before first paint so the page never flashes. #}
+  <script>
+    try {
+      var theme = localStorage.getItem("theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    } catch (e) {}
+  </script>
+
+  <link rel="preload" href="/static/fonts/vazirmatn/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/vazirmatn/Vazirmatn-Medium.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/vazirmatn/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/code.css">
 </head>
 <body>
-{% block content %}{% endblock %}
+  {% include "_icons.html" %}
+
+  <a class="skip-link" href="#main">پرش به محتوا</a>
+
+  <header class="site-header" id="top">
+    <div class="container site-header__inner">
+      <a class="brand" href="/" aria-label="{{ site.name }}">
+        <span class="brand__mark" aria-hidden="true">{{ site.mark }}</span>
+        <span class="brand__name">{{ site.name }}</span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="منوی اصلی">
+        {% for category in nav_categories %}
+        <a href="/#{{ category.slug }}">{{ category.title }}</a>
+        {% endfor %}
+        <a href="{{ author.contact_url }}">ارتباط با من</a>
+      </nav>
+
+      <div class="site-header__tools">
+        <button class="icon-button" type="button" data-theme-toggle aria-label="تغییر تم">
+          <svg class="icon icon--sun"><use href="#i-sun"></use></svg>
+          <svg class="icon icon--moon"><use href="#i-moon"></use></svg>
+        </button>
+        <button class="icon-button nav-toggle" type="button" data-nav-toggle aria-controls="site-nav" aria-expanded="false" aria-label="منو">
+          <svg class="icon icon--menu"><use href="#i-menu"></use></svg>
+          <svg class="icon icon--close"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <p>&copy; {{ year }} {{ author.name_en }}</p>
+      <ul class="site-footer__links">
+        <li><a href="{{ author.portfolio_url }}">پورتفولیو</a></li>
+        <li><a href="{{ author.github_url }}" rel="noopener" target="_blank">گیت‌هاب</a></li>
+        <li><a href="{{ repo.url }}" rel="noopener" target="_blank">کد منبع سایت</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <button class="to-top" type="button" data-to-top aria-label="بازگشت به بالای صفحه" title="بازگشت به بالای صفحه">
+    <svg class="to-top__ring" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <circle class="to-top__track" cx="24" cy="24" r="22"></circle>
+      <circle class="to-top__progress" cx="24" cy="24" r="22"></circle>
+    </svg>
+    <svg class="icon to-top__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
+  </button>
+
+  <script src="/static/js/script.js" defer></script>
 </body>
 </html>
