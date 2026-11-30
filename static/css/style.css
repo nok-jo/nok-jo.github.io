@@ -1,0 +1,1047 @@
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/vazirmatn/Vazirmatn-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/vazirmatn/Vazirmatn-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/vazirmatn/Vazirmatn-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #f8f8f6;
+  --surface: #ffffff;
+  --surface-2: #f1f2ef;
+  --border: #e2e4df;
+  --text: #15181b;
+  --muted: #5b626b;
+  --accent: #0b7a53;
+  --accent-strong: #096b49;
+  --accent-soft: rgba(12, 127, 87, 0.09);
+  --on-accent: #ffffff;
+  --shadow: 0 1px 2px rgba(16, 24, 32, 0.04), 0 8px 24px rgba(16, 24, 32, 0.05);
+
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Code", Menlo, Consolas,
+    monospace;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --container: 1160px;
+  --gutter: 20px;
+  --header-h: 64px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0e11;
+    --surface: #12161b;
+    --surface-2: #181d23;
+    --border: #242a31;
+    --text: #e8ebee;
+    --muted: #98a1ab;
+    --accent: #3ad99a;
+    --accent-strong: #5ee6ae;
+    --accent-soft: rgba(58, 217, 154, 0.11);
+    --on-accent: #052a1a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0e11;
+  --surface: #12161b;
+  --surface-2: #181d23;
+  --border: #242a31;
+  --text: #e8ebee;
+  --muted: #98a1ab;
+  --accent: #3ad99a;
+  --accent-strong: #5ee6ae;
+  --accent-soft: rgba(58, 217, 154, 0.11);
+  --on-accent: #052a1a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ Base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 12px);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* "clip" (not "hidden") so body does not become a scroll container,
+       which would stop the sticky header from following the page. */
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-strong);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0 0 1em;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.icon {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.container--narrow {
+  max-width: 860px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: 8px;
+  transform: translateY(-250%);
+  z-index: 100;
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 12px;
+}
+
+/* ---------------------------------------------------------------- Header */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: saturate(160%) blur(12px);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.site-header__inner {
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.brand:hover {
+  color: var(--text);
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.site-nav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.site-nav a {
+  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 500;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.site-nav a:hover,
+.site-nav a.is-active {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.site-header__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--surface-2);
+}
+
+.icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Show the icon of the theme you would switch TO. */
+.icon--moon {
+  display: none;
+}
+
+:root[data-theme="light"] .icon--sun {
+  display: none;
+}
+
+:root[data-theme="light"] .icon--moon {
+  display: block;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .icon--sun {
+    display: none;
+  }
+
+  :root:not([data-theme="dark"]) .icon--moon {
+    display: block;
+  }
+}
+
+.nav-toggle,
+.icon--close {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ Tags */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+
+.tags li {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tags li.is-key {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+
+.tags--hero li {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tags--small li {
+  font-size: 0.74rem;
+  padding: 3px 8px;
+}
+
+.tags .tags__more {
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- Sections */
+
+.section {
+  padding: 88px 0;
+}
+
+.section--band {
+  background: var(--surface-2);
+  border-block: 1px solid var(--border);
+}
+
+.section__head {
+  max-width: 760px;
+  margin-bottom: 40px;
+}
+
+.section__head h2 {
+  font-size: clamp(1.8rem, 3.6vw, 2.5rem);
+  font-weight: 720;
+}
+
+.section__lead {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 1.08rem;
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+}
+
+.grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+.card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.12rem;
+  font-weight: 680;
+  margin-bottom: 10px;
+}
+
+/* Group heading placed above a grid of cards (e.g. in Skills). */
+.subhead {
+  margin-bottom: 16px;
+}
+
+.grid + .subhead {
+  margin-top: 48px;
+}
+
+.card p {
+  color: var(--muted);
+}
+
+.bullets {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 16px;
+  font-size: 0.94rem;
+}
+
+.bullets li {
+  position: relative;
+  padding-inline-start: 18px;
+}
+
+.bullets li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 0.65em;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.checklist {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.checklist li {
+  position: relative;
+  padding-inline-start: 28px;
+}
+
+.checklist li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.2em;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-soft)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2321a36d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / 11px no-repeat;
+}
+
+.prose p {
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.prose p:last-child {
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------ Responsive (header) */
+
+@media (max-width: 960px) {
+  .nav-toggle {
+    display: inline-grid;
+  }
+
+  .site-nav {
+    position: absolute;
+    top: var(--header-h);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px var(--gutter) 18px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    display: none;
+  }
+
+  .site-nav.is-open {
+    display: flex;
+  }
+
+  .site-nav a {
+    padding: 12px;
+    font-size: 1rem;
+  }
+
+  .site-header__tools {
+    margin-left: auto;
+  }
+
+  .nav-toggle[aria-expanded="true"] .icon--menu {
+    display: none;
+  }
+
+  .nav-toggle[aria-expanded="true"] .icon--close {
+    display: block;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 16px;
+  }
+
+  .section {
+    padding: 64px 0;
+  }
+
+  .brand__name {
+    display: none;
+  }
+
+  .card {
+    padding: 20px;
+  }
+}
+
+/* ---------------------------------------------------------------- Footer */
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 28px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  list-style: none;
+}
+
+.site-footer__links a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-footer__links a:hover {
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------- Note page */
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-bottom: 28px;
+}
+
+.note-page {
+  padding-top: 48px;
+}
+
+.note-page__head h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 750;
+  margin-bottom: 14px;
+}
+
+.note__category {
+  display: block;
+  margin-bottom: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  margin: 28px 0 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--border);
+}
+
+.facts > div {
+  background: var(--surface);
+  padding: 14px 18px;
+}
+
+.facts dt {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.note-page .tags {
+  margin-bottom: 32px;
+}
+
+/* Table of contents (only on longer notes). */
+.toc {
+  margin: 0 0 36px;
+  padding: 18px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.toc__title {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.toc ol {
+  list-style-type: persian;
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 1.4em;
+  font-size: 0.95rem;
+}
+
+.toc a {
+  color: var(--text);
+}
+
+.toc a:hover {
+  color: var(--accent);
+}
+
+/* The note text itself. */
+.note-body {
+  font-size: 1.05rem;
+  line-height: 1.95;
+}
+
+.note-body > :first-child {
+  margin-top: 0;
+}
+
+.note-body h2 {
+  margin: 48px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.5rem;
+  font-weight: 720;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+.note-body h3 {
+  margin: 32px 0 10px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+.note-body p {
+  margin: 0 0 1.1em;
+}
+
+.note-body ul,
+.note-body ol {
+  margin: 0 0 1.2em;
+  padding-inline-start: 1.6em;
+}
+
+.note-body ol {
+  list-style-type: persian;
+}
+
+.note-body li {
+  margin-bottom: 0.4em;
+}
+
+.note-body li > p {
+  margin-bottom: 0.4em;
+}
+
+.note-body strong {
+  font-weight: 700;
+}
+
+/* Each link picks its own direction from its first letter, so an English
+   title that ends in "?" keeps the mark at its end. */
+.note-body a {
+  unicode-bidi: plaintext;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.note-body a:hover {
+  text-decoration-color: currentColor;
+}
+
+.note-body blockquote {
+  margin: 1.4em 0;
+  padding: 4px 20px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+
+.note-body hr {
+  margin: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Inline code. */
+.note-body code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Code blocks: always left-to-right, scroll sideways instead of wrapping. */
+.note-body pre,
+.note-body .highlight {
+  margin: 1.4em 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  direction: ltr;
+  text-align: left;
+  overflow-x: auto;
+}
+
+.note-body pre {
+  padding: 16px 18px;
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+
+.note-body .highlight pre {
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+.note-body pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: inherit;
+  overflow-wrap: normal;
+  unicode-bidi: normal;
+}
+
+/* Tables scroll inside their own box on narrow screens. */
+.note-body table {
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+  margin: 1.4em 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.note-body th,
+.note-body td {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  text-align: start;
+}
+
+.note-body th {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .note-page {
+    padding-top: 32px;
+  }
+}
+
+/* ------------------------------------------------------------ Back to top */
+
+.to-top {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  /* Opacity and transform are driven by script.js from the scroll position. */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px) scale(0.7);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.to-top.is-visible {
+  visibility: visible;
+}
+
+/* On hover the circle keeps its fill; only the arrow colour changes, and the
+   whole circle swings like a bell (see .is-ringing and script.js). */
+.to-top:hover {
+  color: var(--accent);
+}
+
+.to-top.is-ringing {
+  transform-origin: 50% 0;
+  animation: to-top-ring 0.8s ease-in-out;
+}
+
+@keyframes to-top-ring {
+  0% {
+    rotate: 0deg;
+  }
+  15% {
+    rotate: 14deg;
+  }
+  35% {
+    rotate: -11deg;
+  }
+  55% {
+    rotate: 7deg;
+  }
+  75% {
+    rotate: -3deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+
+.to-top:focus-visible {
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+.to-top__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.to-top__track {
+  stroke: var(--border);
+}
+
+.to-top__progress {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: 138.23;
+  stroke-dashoffset: 138.23;
+}
+
+.to-top__arrow {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s ease;
+}
+
+.to-top:hover .to-top__arrow {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 720px) {
+  .to-top {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ------------------------------------------------------- Theme switching */
+
+/* One number controls the whole theme change (view transition and fallback). */
+:root {
+  --theme-fade-duration: 1.25s;
+}
+
+/* Browsers with View Transitions cross-fade the whole page (gradients included).
+   This is a pure opacity fade with no movement, so it also runs when the OS asks
+   for reduced motion. script.js adds .theme-vt only while the THEME changes; the
+   scope matters: the page-navigation transition at the end of this file also
+   styles ::view-transition-*(root) and, being later, would otherwise override
+   this duration and make the theme change take only 0.25s. */
+:root.theme-vt::view-transition-old(root),
+:root.theme-vt::view-transition-new(root) {
+  animation-duration: var(--theme-fade-duration);
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* Keep the page clickable and scrollable during the slow fade. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Fallback: script.js adds .theme-fade while the theme changes. */
+:root.theme-fade *,
+:root.theme-fade *::before,
+:root.theme-fade *::after {
+  transition:
+    background-color var(--theme-fade-duration) ease,
+    color var(--theme-fade-duration) ease,
+    border-color var(--theme-fade-duration) ease,
+    box-shadow var(--theme-fade-duration) ease,
+    fill var(--theme-fade-duration) ease,
+    stroke var(--theme-fade-duration) ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  * {
+    transition: none !important;
+  }
+}
+
+/* ======================================================================
+   Persian (dir="rtl")
+   Same approach as the portfolio: the page LAYOUT keeps the left-to-right
+   arrangement (brand on the left, menu and tools on the right) while the
+   TEXT reads right-to-left.
+   ====================================================================== */
+
+html[dir="rtl"] {
+  --font-sans:
+    "Vazirmatn", "Inter", ui-sans-serif, system-ui, "Segoe UI", Tahoma, Arial,
+    sans-serif;
+}
+
+/* 1. Layout containers keep the left-to-right arrangement. */
+[dir="rtl"] :is(.site-header, .site-footer__inner) {
+  direction: ltr;
+}
+
+/* 2. Text blocks inside them read right-to-left. */
+[dir="rtl"] .site-footer__links {
+  direction: rtl;
+}
+
+/* 3. Latin-only pieces stay left-to-right so they don't get reordered. */
+[dir="rtl"] .tags li {
+  direction: ltr;
+}
+
+/* 4. Persian letters must stay joined: no letter-spacing, no uppercase. */
+[dir="rtl"] :is(h1, h2, h3, p, li, dt, dd, a, span, .eyebrow, .note__category):not(
+    .site-header *
+  ) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* The back arrow is drawn pointing right, which is "back" in Persian. */
+
+/* ----------------------------------------------------------------------
+   Smooth page transitions (language switch, project pages).
+   Cross-document View Transitions: browsers that support them cross-fade
+   between the two pages; others just navigate normally. Skipped entirely
+   when the OS asks for reduced motion.
+   ---------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.25s;
+    animation-timing-function: ease;
+  }
+}
