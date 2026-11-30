@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }} | {{ site.name }}{% endblock %}
+{% block content %}
+<article>
+  <p>{{ category_title }}</p>
+  <h1>{{ note.title }}</h1>
+  <p>
+    آخرین بازبینی: {{ note.reviewed.isoformat() }}
+    {% if note.tested_with %}
+    · آزمایش‌شده با: {{ note.tested_with }}
+    {% endif %}
+  </p>
+  {% if note.tags %}
+  <ul>
+    {% for tag in note.tags %}
+    <li>{{ tag }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {{ note.body_html|safe }}
+  <hr>
+  <p>نوشته‌ی <a href="{{ author.portfolio_url }}">{{ author.name }}</a></p>
+</article>
+{% endblock %}
