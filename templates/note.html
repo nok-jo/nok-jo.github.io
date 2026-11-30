@@ -1,24 +1,56 @@
 {% extends "base.html" %}
 {% block title %}{{ note.title }} | {{ site.name }}{% endblock %}
 {% block content %}
-<article>
-  <p>{{ category_title }}</p>
-  <h1>{{ note.title }}</h1>
-  <p>
-    آخرین بازبینی: {{ note.reviewed.isoformat() }}
-    {% if note.tested_with %}
-    · آزمایش‌شده با: {{ note.tested_with }}
+<article class="section note-page">
+  <div class="container container--narrow">
+    <a class="back-link" href="/#{{ note.category }}">
+      <svg class="icon"><use href="#i-arrow-right"></use></svg>همه‌ی یادداشت‌های {{ category_title }}
+    </a>
+
+    <header class="note-page__head">
+      <span class="note__category">{{ category_title }}</span>
+      <h1>{{ note.title }}</h1>
+    </header>
+
+    <dl class="facts">
+      <div>
+        <dt>آخرین بازبینی</dt>
+        <dd><time datetime="{{ note.reviewed.isoformat() }}" dir="ltr">{{ note.reviewed.isoformat() }}</time></dd>
+      </div>
+      {% if note.tested_with %}
+      <div>
+        <dt>آزمایش‌شده با</dt>
+        <dd><bdi>{{ note.tested_with }}</bdi></dd>
+      </div>
+      {% endif %}
+      <div>
+        <dt>نویسنده</dt>
+        <dd><a href="{{ author.portfolio_url }}">{{ author.name }}</a></dd>
+      </div>
+    </dl>
+
+    {% if note.tags %}
+    <ul class="tags">
+      {% for tag in note.tags %}
+      <li>{{ tag }}</li>
+      {% endfor %}
+    </ul>
     {% endif %}
-  </p>
-  {% if note.tags %}
-  <ul>
-    {% for tag in note.tags %}
-    <li>{{ tag }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-  {{ note.body_html|safe }}
-  <hr>
-  <p>نوشته‌ی <a href="{{ author.portfolio_url }}">{{ author.name }}</a></p>
+
+    {% if note.toc %}
+    <nav class="toc" aria-label="فهرست مطالب">
+      <p class="toc__title">فهرست</p>
+      <ol>
+        {% for heading in note.toc %}
+        <li><a href="#{{ heading.id }}">{{ heading.name }}</a></li>
+        {% endfor %}
+      </ol>
+    </nav>
+    {% endif %}
+
+    <div class="note-body">
+      {{ note.body_html|safe }}
+    </div>
+  </div>
 </article>
 {% endblock %}
