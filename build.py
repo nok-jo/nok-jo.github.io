@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import html
 import re
 import shutil
 import sys
@@ -34,6 +35,12 @@ CODE_STYLE_DARK = "github-dark"
 # A table of contents is only worth showing on longer notes.
 TOC_MIN_SECTIONS = 5
 
+# The card on the home page shows the note's "## خلاصه" section, cut to this length.
+SUMMARY_HEADING = "خلاصه"
+SUMMARY_MAX_CHARS = 220
+SUMMARY_HEADING_RE = re.compile(rf"^##[ \t]+{SUMMARY_HEADING}[ \t]*$", re.MULTILINE)
+NEXT_SECTION_RE = re.compile(r"^##[ \t]+\S", re.MULTILINE)
+
 
 class BuildError(Exception):
     """A problem in the input that the author has to fix."""
@@ -47,6 +54,8 @@ class Note:
     tags: list[str]
     reviewed: datetime.date
     tested_with: str
+    summary: str  # plain text of the خلاصه section (cut short)
+    summary_html: str  # the same, with <code> spans, for the home page card
     body_html: str
     toc: list[dict]  # [{'id': ..., 'name': ...}] for the level-2 headings, or []
 
@@ -114,6 +123,57 @@ def make_markdown() -> markdown.Markdown:
     )
 
 
+def shorten_html(text: str, limit: int) -> str:
+    """Cut `text` (plain text plus <code> spans) to about `limit` characters on a word boundary."""
+    out: list[str] = []
+    used = 0
+    in_code = False
+    cut = False
+    for token in re.split(r"(</?code>)", text):
+        if token in ("<code>", "</code>"):
+            out.append(token)
+            in_code = token == "<code>"
+        elif used + len(token) <= limit:
+            out.append(token)
+            used += len(token)
+        else:
+            out.append(token[: limit - used].rsplit(" ", 1)[0])
+            cut = True
+            break
+    if in_code:
+        out.append("</code>")
+    shortened = "".join(out).strip()
+    if cut:  # drop dangling punctuation before the ellipsis
+        return shortened.rstrip(" ,.;:،؛") + "…"
+    return shortened
+
+
+def extract_summary(path: Path, body_md: str, md: markdown.Markdown) -> tuple[str, str]:
+    """The note's '## خلاصه' section as (plain text, HTML) for its home-page card.
+
+    The HTML keeps only <code> spans: they carry the left-to-right isolation that
+    stops names like select_for_update() from being mirrored inside Persian text.
+    """
+    heading = SUMMARY_HEADING_RE.search(body_md)
+    if not heading:
+        raise BuildError(f"{path}: missing the '## {SUMMARY_HEADING}' section")
+    rest = body_md[heading.end():]
+    following = NEXT_SECTION_RE.search(rest)
+    section = rest[: following.start()] if following else rest
+    section = re.sub(r"<!--.*?-->", "", section, flags=re.DOTALL)  # template hints
+
+    md.reset()
+    rendered = re.sub(r"</(?:p|li|h[1-6]|blockquote)>|<br\s*/?>", " ", md.convert(section))
+    rendered = re.sub(r"<(?!/?code>)[^>]+>", "", rendered)  # drop every tag except <code>
+    rendered = re.sub(r"\s+", " ", rendered).strip()
+    if not re.sub(r"</?code>", "", rendered).strip():
+        raise BuildError(f"{path}: the '## {SUMMARY_HEADING}' section is empty")
+
+    summary_html = shorten_html(rendered, SUMMARY_MAX_CHARS)
+    summary = html.unescape(re.sub(r"</?code>", "", summary_html))
+    return summary, summary_html
+
+
 def parse_note(path: Path, category: str, md: markdown.Markdown) -> Note:
     # utf-8-sig: tolerate the BOM some Windows editors add.
     text = path.read_text(encoding="utf-8-sig")
@@ -145,6 +205,7 @@ def parse_note(path: Path, category: str, md: markdown.Markdown) -> Note:
     if not isinstance(tested_with, str):
         raise BuildError(f"{path}: 'tested_with' must be text")
 
+    summary, summary_html = extract_summary(path, match.group(2), md)
     md.reset()
     body_html = md.convert(match.group(2))
     sections = [{"id": t["id"], "name": t["name"]} for t in md.toc_tokens if t["level"] == 2]
@@ -155,6 +216,8 @@ def parse_note(path: Path, category: str, md: markdown.Markdown) -> Note:
         tags=[t.strip() for t in tags],
         reviewed=reviewed,
         tested_with=tested_with.strip(),
+        summary=summary,
+        summary_html=summary_html,
         body_html=body_html,
         toc=sections if len(sections) >= TOC_MIN_SECTIONS else [],
     )
@@ -252,17 +315,23 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
         lstrip_blocks=True,
     )
     note_template = env.get_template("note.html")
+    home_template = env.get_template("home.html")
     category_titles = {c["slug"]: c["title"] for c in cfg["categories"]}
 
-    # Only categories that have notes appear in the menu (site.yaml order).
-    used = {n.category for n in notes}
-    nav_categories = [c for c in cfg["categories"] if c["slug"] in used]
+    # One home-page section per category that has notes (site.yaml order),
+    # newest note first. A category without notes is not shown anywhere.
+    sections = []
+    for category in cfg["categories"]:
+        items = [n for n in notes if n.category == category["slug"]]
+        if items:
+            items.sort(key=lambda n: (-n.reviewed.toordinal(), n.title))
+            sections.append({**category, "notes": items})
 
     context = {
         "site": cfg["site"],
         "author": cfg["author"],
         "repo": cfg["repo"],
-        "nav_categories": nav_categories,
+        "nav_categories": sections,
         "year": datetime.date.today().year,
     }
 
@@ -272,13 +341,23 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
     shutil.copytree(static_dir, out_dir / "static")
     write_page(out_dir / "static" / "css" / "code.css", build_code_css())
 
+    write_page(
+        out_dir / "index.html",
+        home_template.render(
+            **context,
+            sections=sections,
+            note_count=len(notes),
+            latest_reviewed=max((n.reviewed for n in notes), default=None),
+        ),
+    )
+
     for note in notes:
-        html = note_template.render(
+        page = note_template.render(
             **context,
             note=note,
             category_title=category_titles[note.category],
         )
-        write_page(out_dir / note.category / note.slug / "index.html", html)
+        write_page(out_dir / note.category / note.slug / "index.html", page)
 
 
 # --------------------------------------------------------------------------
