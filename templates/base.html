@@ -45,6 +45,9 @@
       </nav>
 
       <div class="site-header__tools">
+        <button class="icon-button" type="button" data-search-open aria-label="جستجو" title="جستجو ( / )">
+          <svg class="icon"><use href="#i-search"></use></svg>
+        </button>
         <button class="icon-button" type="button" data-theme-toggle aria-label="تغییر تم">
           <svg class="icon icon--sun"><use href="#i-sun"></use></svg>
           <svg class="icon icon--moon"><use href="#i-moon"></use></svg>
@@ -82,6 +85,17 @@
     </svg>
   </button>
 
+  <dialog class="search" id="search-dialog" aria-label="جستجو در یادداشت‌ها">
+    <div class="search__bar">
+      <svg class="icon search__icon" aria-hidden="true"><use href="#i-search"></use></svg>
+      <input class="search__input" type="search" dir="auto" placeholder="جستجو در یادداشت‌ها…" autocomplete="off" spellcheck="false" aria-label="جستجو" aria-controls="search-results">
+      <button class="search__close" type="button" data-search-close aria-label="بستن">Esc</button>
+    </div>
+    <p class="search__status" role="status" aria-live="polite"></p>
+    <ul class="search__results" id="search-results" role="listbox" aria-label="نتایج جستجو"></ul>
+  </dialog>
+
   <script src="/static/js/script.js" defer></script>
+  <script src="/static/js/search.js" defer></script>
 </body>
 </html>

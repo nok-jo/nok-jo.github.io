@@ -12,9 +12,11 @@ import argparse
 import datetime
 import difflib
 import html
+import json
 import re
 import shutil
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -65,6 +67,31 @@ PROTECTED_RE = re.compile(
 WIKILINK_RE = re.compile(r"\[\[([^\[\]|\n]+?)(?:\|([^\[\]\n]+?))?\]\]")
 
 
+
+
+# --- search normalization -------------------------------------------------------
+# Must stay identical to normalize() in static/js/search.js: the index is
+# normalized here, the visitor's query there, and the two have to agree.
+_SEARCH_MAP = str.maketrans(
+    {
+        "\u0622": "\u0627", "\u0623": "\u0627", "\u0625": "\u0627", "\u0671": "\u0627",  # آ أ إ ٱ -> ا
+        "\u064A": "\u06CC", "\u0649": "\u06CC",  # ي ى -> ی
+        "\u0643": "\u06A9",  # ك -> ک
+        "\u0629": "\u0647", "\u06C1": "\u0647", "\u06BE": "\u0647", "\u06D5": "\u0647",  # ة ہ ھ ە -> ه
+        **{chr(0x06F0 + i): str(i) for i in range(10)},  # ۰-۹
+        **{chr(0x0660 + i): str(i) for i in range(10)},  # ٠-٩
+    }
+)
+_SEARCH_DIACRITICS_RE = re.compile("[\u064B-\u065F\u0670\u0640]")  # harakat, dagger alef, tatweel
+_SEARCH_INVISIBLE_RE = re.compile("[\u200c\u200d\u200e\u200f]")  # ZWNJ, ZWJ, direction marks
+_SEARCH_PUNCT_RE = re.compile(r"[^\w]+")  # anything but letters, digits and "_"
+
+
+def normalize_search_text(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).translate(_SEARCH_MAP)
+    text = _SEARCH_DIACRITICS_RE.sub("", text).lower()
+    text = _SEARCH_INVISIBLE_RE.sub("", text)
+    return _SEARCH_PUNCT_RE.sub(" ", text).strip()
 
 
 class BuildError(Exception):
@@ -483,6 +510,33 @@ def write_page(path: Path, html: str) -> None:
         fh.write(html)
 
 
+def plain_text(body_html: str) -> str:
+    text = COMMENT_RE.sub(" ", body_html)
+    return html.unescape(re.sub(r"<[^>]+>", " ", text))
+
+
+def build_search_index(notes: list[Note], category_titles: dict[str, str]) -> str:
+    """JSON for the in-browser search: what to show, plus the normalized text to match."""
+    entries = [
+        {
+            "u": note.url,
+            "t": note.title,
+            "c": category_titles[note.category],
+            "g": note.tags,
+            "h": note.summary_html,  # escaped text plus <code> spans (see extract_summary)
+            "r": note.reviewed.isoformat(),
+            "n": {
+                "title": normalize_search_text(note.title),
+                "tags": normalize_search_text(" ".join(note.tags)),
+                "summary": normalize_search_text(note.summary),
+                "body": normalize_search_text(plain_text(note.body_html)),
+            },
+        }
+        for note in sorted(notes, key=lambda n: n.url)
+    ]
+    return json.dumps(entries, ensure_ascii=False, separators=(",", ":"))
+
+
 def build_code_css() -> str:
     """Syntax-highlighting CSS: a light theme, plus a dark one for the dark scheme."""
     light = HtmlFormatter(style=CODE_STYLE_LIGHT).get_style_defs(".highlight")
@@ -542,6 +596,8 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
         raise BuildError(f"{static_dir}: static directory not found")
     shutil.copytree(static_dir, out_dir / "static")
     write_page(out_dir / "static" / "css" / "code.css", build_code_css())
+
+    write_page(out_dir / "search-index.json", build_search_index(notes, category_titles))
 
     write_page(
         out_dir / "index.html",
