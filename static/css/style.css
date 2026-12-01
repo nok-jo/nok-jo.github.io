@@ -238,10 +238,15 @@ ol {
   border-radius: 10px;
   background: var(--accent);
   color: var(--on-accent);
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  /* Regular site font (not monospace). Pinned left-to-right so the brackets
+     are never mirrored, whatever the page direction. */
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: -0.04em;
+  line-height: 1;
+  letter-spacing: 0;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .site-nav {
