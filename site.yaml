@@ -4,7 +4,7 @@
 site:
   name: نوکجو
   name_en: nok-jo
-  mark: NJ  # text inside the logo square in the header; replace with your own logo later
+  mark: "(:>"  # text inside the logo square in the header (same face as static/img/favicon.png)
   url: https://nokjo.ir
   lang: fa
   description: یادداشت‌های شخصی احسان برغمدی از مطالبی که در مسیر برنامه‌نویسی یاد می‌گیرد؛ موضوع‌محور، نه کتاب‌محور.
