@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import difflib
 import html
 import re
 import shutil
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import markdown
@@ -41,23 +42,72 @@ SUMMARY_MAX_CHARS = 220
 SUMMARY_HEADING_RE = re.compile(rf"^##[ \t]+{SUMMARY_HEADING}[ \t]*$", re.MULTILINE)
 NEXT_SECTION_RE = re.compile(r"^##[ \t]+\S", re.MULTILINE)
 
+# Every note needs these two level-2 sections; all others are optional.
+REQUIRED_SECTIONS = (SUMMARY_HEADING, "منبع")
+
+# Text that means "this part of the template was never filled in".
+PLACEHOLDER_RE = re.compile(r"اینجا رو خودت پر کن|\b(?:TODO|FIXME)\b")
+
+COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$")
+FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+
+# Parts of a note that are never touched when looking for links and placeholders:
+# HTML comments, fenced code blocks and inline code.
+PROTECTED_RE = re.compile(
+    r"<!--.*?-->"
+    r"|^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]*(?P=fence)[ \t]*$|\Z)"
+    r"|`[^`\n]+`",
+    re.DOTALL | re.MULTILINE,
+)
+
+# [[slug]], [[category/slug]] or [[slug|label]]
+WIKILINK_RE = re.compile(r"\[\[([^\[\]|\n]+?)(?:\|([^\[\]\n]+?))?\]\]")
+
+
+
 
 class BuildError(Exception):
     """A problem in the input that the author has to fix."""
 
 
 @dataclass
+class Report:
+    """Problems found while reading the notes. Errors stop the build; warnings do not."""
+
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @staticmethod
+    def _where(path: Path, line: int | None) -> str:
+        return f"{path}:{line}" if line else str(path)
+
+    def error(self, path: Path, line: int | None, message: str) -> None:
+        self.errors.append(f"{self._where(path, line)}: {message}")
+
+    def warn(self, path: Path, line: int | None, message: str) -> None:
+        self.warnings.append(f"{self._where(path, line)}: {message}")
+
+
+@dataclass
 class Note:
+    path: Path
     category: str  # folder name under content/
     slug: str  # file name without .md
     title: str
     tags: list[str]
     reviewed: datetime.date
     tested_with: str
-    summary: str  # plain text of the خلاصه section (cut short)
-    summary_html: str  # the same, with <code> spans, for the home page card
-    body_html: str
-    toc: list[dict]  # [{'id': ..., 'name': ...}] for the level-2 headings, or []
+    body_md: str  # the Markdown below the front matter
+    body_line: int  # file line number of the first line of body_md
+    summary: str = ""  # plain text of the خلاصه section (cut short)
+    summary_html: str = ""  # the same, with <code> spans, for the home page card
+    body_html: str = ""
+    toc: list[dict] = field(default_factory=list)  # [{'id', 'name'}] of level-2 headings, or []
+
+    @property
+    def key(self) -> str:
+        return f"{self.category}/{self.slug}"
 
     @property
     def url(self) -> str:
@@ -97,6 +147,14 @@ def load_site_config(path: Path) -> dict:
             raise BuildError(f"{path}: duplicate category slug '{slug}'")
         seen.add(slug)
     return cfg
+
+
+def load_tags(path: Path) -> set[str]:
+    """The controlled tag vocabulary from tags.yaml."""
+    tags = load_yaml(path).get("tags")
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise BuildError(f"{path}: expected 'tags:' followed by a list of names")
+    return set(tags)
 
 
 # --------------------------------------------------------------------------
@@ -148,7 +206,7 @@ def shorten_html(text: str, limit: int) -> str:
     return shortened
 
 
-def extract_summary(path: Path, body_md: str, md: markdown.Markdown) -> tuple[str, str]:
+def extract_summary(note: Note, body_md: str, md: markdown.Markdown) -> tuple[str, str]:
     """The note's '## خلاصه' section as (plain text, HTML) for its home-page card.
 
     The HTML keeps only <code> spans: they carry the left-to-right isolation that
@@ -156,25 +214,26 @@ def extract_summary(path: Path, body_md: str, md: markdown.Markdown) -> tuple[st
     """
     heading = SUMMARY_HEADING_RE.search(body_md)
     if not heading:
-        raise BuildError(f"{path}: missing the '## {SUMMARY_HEADING}' section")
+        raise BuildError(f"{note.path}: missing the '## {SUMMARY_HEADING}' section")
     rest = body_md[heading.end():]
     following = NEXT_SECTION_RE.search(rest)
     section = rest[: following.start()] if following else rest
-    section = re.sub(r"<!--.*?-->", "", section, flags=re.DOTALL)  # template hints
+    section = COMMENT_RE.sub("", section)  # template hints
 
     md.reset()
     rendered = re.sub(r"</(?:p|li|h[1-6]|blockquote)>|<br\s*/?>", " ", md.convert(section))
     rendered = re.sub(r"<(?!/?code>)[^>]+>", "", rendered)  # drop every tag except <code>
     rendered = re.sub(r"\s+", " ", rendered).strip()
     if not re.sub(r"</?code>", "", rendered).strip():
-        raise BuildError(f"{path}: the '## {SUMMARY_HEADING}' section is empty")
+        raise BuildError(f"{note.path}: the '## {SUMMARY_HEADING}' section has no text")
 
     summary_html = shorten_html(rendered, SUMMARY_MAX_CHARS)
     summary = html.unescape(re.sub(r"</?code>", "", summary_html))
     return summary, summary_html
 
 
-def parse_note(path: Path, category: str, md: markdown.Markdown) -> Note:
+def parse_note(path: Path, category: str) -> Note:
+    """Read one file and check its front matter. The body is processed later."""
     # utf-8-sig: tolerate the BOM some Windows editors add.
     text = path.read_text(encoding="utf-8-sig")
 
@@ -205,31 +264,25 @@ def parse_note(path: Path, category: str, md: markdown.Markdown) -> Note:
     if not isinstance(tested_with, str):
         raise BuildError(f"{path}: 'tested_with' must be text")
 
-    summary, summary_html = extract_summary(path, match.group(2), md)
-    md.reset()
-    body_html = md.convert(match.group(2))
-    sections = [{"id": t["id"], "name": t["name"]} for t in md.toc_tokens if t["level"] == 2]
     return Note(
+        path=path,
         category=category,
         slug=path.stem,
         title=title.strip(),
         tags=[t.strip() for t in tags],
         reviewed=reviewed,
         tested_with=tested_with.strip(),
-        summary=summary,
-        summary_html=summary_html,
-        body_html=body_html,
-        toc=sections if len(sections) >= TOC_MIN_SECTIONS else [],
+        body_md=match.group(2),
+        body_line=text[: match.start(2)].count("\n") + 1,
     )
 
 
 def collect_notes(content_dir: Path, categories: list[dict]) -> tuple[list[Note], list[str]]:
-    """Read every note. Returns (notes, errors); errors are reported all at once."""
+    """Read every note file. Returns (notes, errors); errors are reported all at once."""
     if not content_dir.is_dir():
         return [], [f"{content_dir}: content directory not found"]
 
     known = {c["slug"] for c in categories}
-    md = make_markdown()
     notes: list[Note] = []
     errors: list[str] = []
 
@@ -254,11 +307,160 @@ def collect_notes(content_dir: Path, categories: list[dict]) -> tuple[list[Note]
                 errors.append(f"{path}: file name must be lowercase Latin words joined by '-'")
             else:
                 try:
-                    notes.append(parse_note(path, entry.name, md))
+                    notes.append(parse_note(path, entry.name))
                 except BuildError as exc:
                     errors.append(str(exc))
 
     return notes, errors
+
+
+# --------------------------------------------------------------------------
+# Checks on the note text
+# --------------------------------------------------------------------------
+
+
+def check_tags(note: Note, vocabulary: set[str], report: Report) -> None:
+    if not note.tags:
+        report.warn(note.path, None, "the note has no tags")
+    seen: set[str] = set()
+    for tag in note.tags:
+        if tag in seen:
+            report.warn(note.path, None, f"tag '{tag}' is listed twice")
+        seen.add(tag)
+        if tag not in vocabulary:
+            hint = difflib.get_close_matches(tag, sorted(vocabulary), n=1)
+            suffix = f" Did you mean '{hint[0]}'?" if hint else ""
+            report.warn(
+                note.path, None, f"unknown tag '{tag}': add it to tags.yaml or fix the spelling.{suffix}"
+            )
+
+
+def check_structure(note: Note, report: Report) -> bool:
+    """Required sections, empty sections, leftover template text. True if the note is usable."""
+    errors_before = len(report.errors)
+    # Blank out comments but keep their line breaks, so line numbers stay right.
+    text = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), note.body_md)
+
+    stack: list[dict] = []
+    level2_titles: list[str] = []
+    fence: str | None = None
+
+    def close(entry: dict) -> None:
+        if entry["level"] >= 2 and entry["content"] == 0:
+            heading = "#" * entry["level"] + " " + entry["title"]
+            report.error(note.path, entry["line"], f"section '{heading}' is empty (fill it in or delete it)")
+
+    for offset, line in enumerate(text.split("\n")):
+        lineno = note.body_line + offset
+        if fence:
+            if re.match(rf"^[ \t]*{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line):
+                fence = None
+            elif line.strip():
+                for entry in stack:
+                    entry["content"] += 1
+            continue
+        opening = FENCE_OPEN_RE.match(line)
+        if opening:
+            fence = opening.group(1)
+            for entry in stack:  # a code block counts as content
+                entry["content"] += 1
+            continue
+
+        heading = HEADING_RE.match(line)
+        if heading:
+            level, title = len(heading.group(1)), heading.group(2).strip()
+            if level == 1:
+                report.warn(
+                    note.path, lineno,
+                    "a single '#' heading: the page title comes from front matter, use '##' for sections",
+                )
+            if level == 2:
+                level2_titles.append(title)
+            while stack and stack[-1]["level"] >= level:
+                close(stack.pop())
+            stack.append({"level": level, "title": title, "line": lineno, "content": 0})
+        elif line.strip():
+            for entry in stack:
+                entry["content"] += 1
+    while stack:
+        close(stack.pop())
+
+    for required in REQUIRED_SECTIONS:
+        if required not in level2_titles:
+            report.error(note.path, None, f"missing the required section '## {required}'")
+
+    # Leftover template text outside code and comments.
+    masked = PROTECTED_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), note.body_md)
+    for found in PLACEHOLDER_RE.finditer(masked):
+        lineno = note.body_line + masked.count("\n", 0, found.start())
+        report.error(note.path, lineno, f"template placeholder text left in the note: '{found.group(0)}'")
+
+    return len(report.errors) == errors_before
+
+
+def resolve_wikilinks(
+    note: Note,
+    by_slug: dict[str, list[Note]],
+    by_key: dict[str, Note],
+    report: Report,
+) -> str:
+    """Replace [[...]] with a link to the note, or with plain text if it does not exist yet."""
+    text = note.body_md
+
+    def replace(match: re.Match, offset: int) -> str:
+        target = match.group(1).strip()
+        label = (match.group(2) or "").strip()
+        lineno = note.body_line + text.count("\n", 0, offset + match.start())
+
+        found = [by_key[target]] if target in by_key else [] if "/" in target else by_slug.get(target, [])
+        if len(found) > 1:
+            options = " or ".join(f"[[{n.key}]]" for n in found)
+            report.error(note.path, lineno, f"[[{target}]] matches several notes, write {options}")
+            return html.escape(label or target)
+        if not found:
+            report.warn(note.path, lineno, f"[[{target}]] points to a note that does not exist yet")
+            shown = html.escape(label or target)
+            return f'<span class="wikilink wikilink--missing" title="هنوز نوشته نشده">{shown}</span>'
+        linked = found[0]
+        return f'<a class="wikilink" href="{linked.url}">{html.escape(label or linked.title)}</a>'
+
+    def replace_in(segment: str, offset: int) -> str:
+        return WIKILINK_RE.sub(lambda m: replace(m, offset), segment)
+
+    out: list[str] = []
+    position = 0
+    for protected in PROTECTED_RE.finditer(text):
+        out.append(replace_in(text[position : protected.start()], position))
+        out.append(protected.group(0))
+        position = protected.end()
+    out.append(replace_in(text[position:], position))
+    return "".join(out)
+
+
+def process_notes(notes: list[Note], vocabulary: set[str], report: Report) -> None:
+    """Check every note, resolve its links and render its body."""
+    md = make_markdown()
+    by_slug: dict[str, list[Note]] = {}
+    by_key: dict[str, Note] = {}
+    for note in notes:
+        by_slug.setdefault(note.slug, []).append(note)
+        by_key[note.key] = note
+
+    for note in notes:
+        check_tags(note, vocabulary, report)
+        usable = check_structure(note, report)
+        body_md = resolve_wikilinks(note, by_slug, by_key, report)
+        if not usable:
+            continue
+        try:
+            note.summary, note.summary_html = extract_summary(note, body_md, md)
+        except BuildError as exc:
+            report.errors.append(str(exc))
+            continue
+        md.reset()
+        note.body_html = md.convert(body_md)
+        sections = [{"id": t["id"], "name": t["name"]} for t in md.toc_tokens if t["level"] == 2]
+        note.toc = sections if len(sections) >= TOC_MIN_SECTIONS else []
 
 
 # --------------------------------------------------------------------------
@@ -369,19 +571,34 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the nok-jo site.")
     parser.add_argument("--content", type=Path, default=ROOT / "content", help="notes folder")
     parser.add_argument("--out", type=Path, default=ROOT / "dist", help="output folder")
+    parser.add_argument("--strict", action="store_true", help="treat warnings as errors")
     args = parser.parse_args(argv)
 
     content_dir = args.content.resolve()
     out_dir = args.out.resolve()
+    report = Report()
 
     try:
         cfg = load_site_config(ROOT / "site.yaml")
-        notes, errors = collect_notes(content_dir, cfg["categories"])
-        if errors:
-            print(f"Build failed with {len(errors)} error(s):", file=sys.stderr)
-            for message in errors:
+        vocabulary = load_tags(ROOT / "tags.yaml")
+        notes, read_errors = collect_notes(content_dir, cfg["categories"])
+        report.errors.extend(read_errors)
+        process_notes(notes, vocabulary, report)
+
+        if report.warnings:
+            print(f"{len(report.warnings)} warning(s):", file=sys.stderr)
+            for message in report.warnings:
                 print(f"  - {message}", file=sys.stderr)
+        failed = bool(report.errors) or (args.strict and bool(report.warnings))
+        if report.errors:
+            print(f"Build failed with {len(report.errors)} error(s):", file=sys.stderr)
+            for message in report.errors:
+                print(f"  - {message}", file=sys.stderr)
+        elif failed:
+            print("Build failed: warnings are errors in --strict mode.", file=sys.stderr)
+        if failed:
             return 1
+
         clean_dir(out_dir, protected=[ROOT, content_dir, ROOT / "templates"])
         render_site(notes, cfg, out_dir)
     except BuildError as exc:
