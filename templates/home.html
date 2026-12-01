@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ site.name }} | یادداشت‌های برنامه‌نویسی{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <div class="hero__inner">
+      {% if note_count %}
+      <p class="hero__status">
+        <span class="dot" aria-hidden="true"></span>
+        <span>{{ note_count }} یادداشت در {{ sections|length }} دسته</span>
+        <span>· آخرین بازبینی: <time datetime="{{ latest_reviewed.isoformat() }}" dir="ltr">{{ latest_reviewed.isoformat() }}</time></span>
+      </p>
+      {% endif %}
+      <p class="eyebrow">{{ site.name_en }}</p>
+      <h1 class="hero__name">{{ site.name }}</h1>
+      <p class="hero__role">{{ site.tagline }}</p>
+      <p class="hero__summary">{{ site.intro }}</p>
+      <div class="hero__actions">
+        {% if sections %}
+        <a class="button button--primary" href="#{{ sections[0].slug }}">مشاهده‌ی یادداشت‌ها</a>
+        {% endif %}
+        <a class="button" href="{{ author.portfolio_url }}">درباره‌ی نویسنده</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% for section in sections %}
+<section class="section{% if loop.index is even %} section--band{% endif %}" id="{{ section.slug }}">
+  <div class="container">
+    <div class="section__head">
+      <h2>{{ section.title }}</h2>
+      {% if section.description %}
+      <p class="section__lead">{{ section.description }}</p>
+      {% endif %}
+    </div>
+    <div class="grid grid--3">
+      {% for note in section.notes %}
+      <article class="card note-card">
+        <time class="note-card__date" datetime="{{ note.reviewed.isoformat() }}" dir="ltr">{{ note.reviewed.isoformat() }}</time>
+        <h3 class="note-card__title"><a href="{{ note.url }}">{{ note.title }}</a></h3>
+        <p class="note-card__summary">{{ note.summary_html|safe }}</p>
+        {% if note.tags %}
+        <ul class="tags tags--small">
+          {% for tag in note.tags %}
+          <li>{{ tag }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <p class="note-card__link">
+          <a href="{{ note.url }}">جزئیات<svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg></a>
+        </p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="section">
+  <div class="container">
+    <p class="empty">هنوز یادداشتی منتشر نشده است.</p>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}
