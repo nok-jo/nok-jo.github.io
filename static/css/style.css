@@ -968,6 +968,15 @@ ol {
   text-decoration-color: currentColor;
 }
 
+/* [[link]] to a note that is not written yet: plain text, clearly not clickable. */
+.note-body .wikilink--missing {
+  unicode-bidi: plaintext;
+  color: var(--muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
 .note-body blockquote {
   margin: 1.4em 0;
   padding: 4px 20px;
