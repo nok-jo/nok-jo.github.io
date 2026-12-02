@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="not-found">
+  <h1 class="not-found__code" aria-label="404">
+    <span aria-hidden="true">4</span>
+    <img src="/static/img/404.png" width="224" height="287" alt="" aria-hidden="true">
+    <span aria-hidden="true">4</span>
+  </h1>
+  <p>این صفحه وجود ندارد یا جابه‌جا شده است.</p>
+  <div class="not-found__actions">
+    <a class="button button--primary" href="/">صفحه‌ی اصلی</a>
+    <button class="button" type="button" data-search-open>جستجو در یادداشت‌ها</button>
+  </div>
+</section>
+{% endblock %}

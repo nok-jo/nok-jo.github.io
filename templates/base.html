@@ -3,7 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ site.name }}{% endblock %}</title>
+  <title>{{ meta.title }}</title>
+  <meta name="description" content="{{ meta.description }}">
+  <meta name="author" content="{{ author.name_en }}">
+  <meta name="robots" content="{{ meta.robots }}">
+  {% if meta.canonical %}
+  <link rel="canonical" href="{{ meta.canonical }}">
+  {% endif %}
+  <link rel="author" href="{{ author.portfolio_url }}">
+
+  <meta property="og:type" content="{{ meta.type }}">
+  <meta property="og:locale" content="fa_IR">
+  <meta property="og:site_name" content="{{ site.name }}">
+  {% if meta.canonical %}
+  <meta property="og:url" content="{{ meta.canonical }}">
+  {% endif %}
+  <meta property="og:title" content="{{ meta.title }}">
+  <meta property="og:description" content="{{ meta.description }}">
+  <meta property="og:image" content="{{ meta.image }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:alt" content="{{ meta.image_alt }}">
+  {% if meta.type == "article" %}
+  <meta property="article:modified_time" content="{{ meta.modified }}">
+  <meta property="article:author" content="{{ meta.author_url }}">
+  <meta property="article:section" content="{{ meta.section }}">
+  {% for tag in meta.tags %}
+  <meta property="article:tag" content="{{ tag }}">
+  {% endfor %}
+  {% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ meta.title }}">
+  <meta name="twitter:description" content="{{ meta.description }}">
+  <meta name="twitter:image" content="{{ meta.image }}">
+  <meta name="twitter:image:alt" content="{{ meta.image_alt }}">
+  {% if meta.jsonld %}
+  <script type="application/ld+json">{{ meta.jsonld|tojson }}</script>
+  {% endif %}
 
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#f8f8f6" media="(prefers-color-scheme: light)">
