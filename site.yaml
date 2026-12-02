@@ -9,6 +9,8 @@ site:
   lang: fa
   description: یادداشت‌های شخصی احسان برغمدی از مطالبی که در مسیر برنامه‌نویسی یاد می‌گیرد؛ موضوع‌محور، نه کتاب‌محور.
   tagline: "کد بزن، یاد بگیر، اشتباه کن، دوباره بساز و شاد باش. 😉"
+  home_title: نوکجو | یادداشت‌های برنامه‌نویسی
+  og_image: /static/img/og-image.png  # 1200x630, shown when a page is shared
   intro: سلام، من احسان برغمدی هستم، علاقه‌مند به حوزه‌ی برنامه‌نویسی. اینجا یادداشت‌های شخصی منه از مطالبی که در مسیر برنامه‌نویسی یاد می‌گیرم؛ موضوع‌محور، نه کتاب‌محور.
 
 author:
@@ -17,6 +19,11 @@ author:
   portfolio_url: https://ehsanbarghamadi.ir/fa/
   contact_url: https://ehsanbarghamadi.ir/fa/#contact
   github_url: https://github.com/EhsanBarghamadi
+  # Public profiles, listed as `sameAs` so search engines tie this site to the same person.
+  same_as:
+    - https://www.linkedin.com/in/ehsanbarghamadi
+    - https://github.com/EhsanBarghamadi
+    - https://t.me/ehsan0barghamadi
 
 repo:
   url: https://github.com/nok-jo/nok-jo.github.io
