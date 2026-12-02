@@ -17,6 +17,7 @@ import re
 import shutil
 import sys
 import unicodedata
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -163,6 +164,11 @@ def load_site_config(path: Path) -> dict:
     for key in ("site", "author", "repo", "categories"):
         if key not in cfg:
             raise BuildError(f"{path}: missing top-level key '{key}'")
+    for key in ("home_title", "og_image", "description", "url", "name_en"):
+        if not cfg["site"].get(key):
+            raise BuildError(f"{path}: site.{key} is required")
+    if not isinstance(cfg["author"].get("same_as"), list):
+        raise BuildError(f"{path}: author.same_as must be a list of profile URLs")
     seen = set()
     for cat in cfg["categories"]:
         slug = cat.get("slug") if isinstance(cat, dict) else None
@@ -537,6 +543,133 @@ def build_search_index(notes: list[Note], category_titles: dict[str, str]) -> st
     return json.dumps(entries, ensure_ascii=False, separators=(",", ":"))
 
 
+# --------------------------------------------------------------------------
+# Page metadata (SEO, social previews, structured data)
+# --------------------------------------------------------------------------
+
+
+def absolute(cfg: dict, path: str) -> str:
+    return cfg["site"]["url"].rstrip("/") + path
+
+
+def person_node(cfg: dict) -> dict:
+    """The author as schema.org Person.
+
+    Its @id is the same one the portfolio uses for itself (its origin + "/#person"),
+    so search engines see one person behind both sites.
+    """
+    author = cfg["author"]
+    origin = urlsplit(author["portfolio_url"])
+    return {
+        "@type": "Person",
+        "@id": f"{origin.scheme}://{origin.netloc}/#person",
+        "name": author["name_en"],
+        "alternateName": author["name"],
+        "url": f"{origin.scheme}://{origin.netloc}/",
+        "sameAs": author["same_as"],
+    }
+
+
+def website_node(cfg: dict) -> dict:
+    site = cfg["site"]
+    return {
+        "@type": "WebSite",
+        "@id": absolute(cfg, "/#website"),
+        "url": absolute(cfg, "/"),
+        "name": site["name"],
+        "alternateName": site["name_en"],
+        "description": site["description"],
+        "inLanguage": site["lang"],
+        "publisher": {"@id": person_node(cfg)["@id"]},
+    }
+
+
+def base_meta(cfg: dict, *, title: str, description: str, canonical: str | None) -> dict:
+    site = cfg["site"]
+    return {
+        "title": title,
+        "description": description,
+        "canonical": canonical,
+        "robots": "index, follow, max-image-preview:large" if canonical else "noindex",
+        "type": "website",
+        "image": absolute(cfg, site["og_image"]),
+        "image_alt": f"{site['name']} | {cfg['author']['name']}",
+        "jsonld": None,
+    }
+
+
+def home_meta(cfg: dict) -> dict:
+    site = cfg["site"]
+    meta = base_meta(cfg, title=site["home_title"], description=site["description"], canonical=absolute(cfg, "/"))
+    meta["jsonld"] = {"@context": "https://schema.org", "@graph": [website_node(cfg), person_node(cfg)]}
+    return meta
+
+
+def note_meta(cfg: dict, note: Note, category_title: str) -> dict:
+    site = cfg["site"]
+    canonical = absolute(cfg, note.url)
+    meta = base_meta(cfg, title=f"{note.title} | {site['name']}", description=note.summary, canonical=canonical)
+    meta.update(
+        type="article",
+        modified=note.reviewed.isoformat(),
+        section=category_title,
+        tags=note.tags,
+        author_url=cfg["author"]["portfolio_url"],
+    )
+    person_id = person_node(cfg)["@id"]
+    meta["jsonld"] = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Article",
+                "@id": f"{canonical}#article",
+                "headline": note.title,
+                "description": note.summary,
+                "inLanguage": site["lang"],
+                "url": canonical,
+                "mainEntityOfPage": {"@type": "WebPage", "@id": canonical},
+                "dateModified": note.reviewed.isoformat(),
+                "keywords": ", ".join(note.tags),
+                "articleSection": category_title,
+                "image": meta["image"],
+                "author": {"@id": person_id},
+                "publisher": {"@id": person_id},
+                "isPartOf": {"@id": absolute(cfg, "/#website")},
+            },
+            website_node(cfg),
+            person_node(cfg),
+        ],
+    }
+    return meta
+
+
+def not_found_meta(cfg: dict) -> dict:
+    return base_meta(
+        cfg,
+        title=f"صفحه پیدا نشد | {cfg['site']['name']}",
+        description=cfg["site"]["description"],
+        canonical=None,
+    )
+
+
+def build_sitemap(cfg: dict, notes: list[Note]) -> str:
+    entries = [(absolute(cfg, "/"), max((n.reviewed for n in notes), default=None))]
+    entries += [(absolute(cfg, n.url), n.reviewed) for n in sorted(notes, key=lambda n: n.url)]
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for url, modified in entries:
+        lines.append("  <url>")
+        lines.append(f"    <loc>{html.escape(url)}</loc>")
+        if modified:
+            lines.append(f"    <lastmod>{modified.isoformat()}</lastmod>")
+        lines.append("  </url>")
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
+
+
+def build_robots(cfg: dict) -> str:
+    return f"User-agent: *\nAllow: /\n\nSitemap: {absolute(cfg, '/sitemap.xml')}\n"
+
+
 def build_code_css() -> str:
     """Syntax-highlighting CSS: a light theme, plus a dark one for the dark scheme."""
     light = HtmlFormatter(style=CODE_STYLE_LIGHT).get_style_defs(".highlight")
@@ -570,8 +703,10 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    env.policies["json.dumps_kwargs"] = {"ensure_ascii": False, "sort_keys": False}
     note_template = env.get_template("note.html")
     home_template = env.get_template("home.html")
+    not_found_template = env.get_template("404.html")
     category_titles = {c["slug"]: c["title"] for c in cfg["categories"]}
 
     # One home-page section per category that has notes (site.yaml order),
@@ -589,6 +724,7 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
         "repo": cfg["repo"],
         "nav_categories": sections,
         "year": datetime.date.today().year,
+        "same_as": cfg["author"]["same_as"],
     }
 
     static_dir = ROOT / "static"
@@ -598,11 +734,15 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
     write_page(out_dir / "static" / "css" / "code.css", build_code_css())
 
     write_page(out_dir / "search-index.json", build_search_index(notes, category_titles))
+    write_page(out_dir / "sitemap.xml", build_sitemap(cfg, notes))
+    write_page(out_dir / "robots.txt", build_robots(cfg))
+    write_page(out_dir / "404.html", not_found_template.render(**context, meta=not_found_meta(cfg)))
 
     write_page(
         out_dir / "index.html",
         home_template.render(
             **context,
+            meta=home_meta(cfg),
             sections=sections,
             note_count=len(notes),
             latest_reviewed=max((n.reviewed for n in notes), default=None),
@@ -612,6 +752,7 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
     for note in notes:
         page = note_template.render(
             **context,
+            meta=note_meta(cfg, note, category_titles[note.category]),
             note=note,
             category_title=category_titles[note.category],
         )
