@@ -105,9 +105,8 @@
     <div class="container site-footer__inner">
       <p>&copy; {{ year }} {{ author.name_en }}</p>
       <ul class="site-footer__links">
-        <li><a href="{{ author.portfolio_url }}">پورتفولیو</a></li>
-        <li><a href="{{ author.github_url }}" rel="noopener" target="_blank">گیت‌هاب</a></li>
-        <li><a href="{{ repo.url }}" rel="noopener" target="_blank">کد منبع سایت</a></li>
+        <li><a href="{{ author.portfolio_url }}"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>پورتفولیو</a></li>
+        <li><a href="{{ author.github_url }}" rel="noopener" target="_blank"><svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>گیت‌هاب</a></li>
       </ul>
     </div>
   </footer>

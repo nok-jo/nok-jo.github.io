@@ -239,6 +239,21 @@ def shorten_html(text: str, limit: int) -> str:
     return shortened
 
 
+def join_list_items(rendered: str) -> str:
+    """Turn each <ul>/<ol> into one sentence: items separated by "،" and closed with a full stop."""
+
+    def join(match: re.Match) -> str:
+        items = []
+        for item in re.findall(r"<li>(.*?)</li>", match.group(0), re.DOTALL):
+            text = re.sub(r"<(?!/?code>)[^>]+>", " ", item)
+            text = re.sub(r"\s+", " ", text).strip().rstrip(".،؛;:")
+            if text:
+                items.append(text)
+        return " " + "، ".join(items) + ". "
+
+    return re.sub(r"<(ul|ol)>.*?</\1>", join, rendered, flags=re.DOTALL)
+
+
 def extract_summary(note: Note, body_md: str, md: markdown.Markdown) -> tuple[str, str]:
     """The note's '## خلاصه' section as (plain text, HTML) for its home-page card.
 
@@ -254,7 +269,8 @@ def extract_summary(note: Note, body_md: str, md: markdown.Markdown) -> tuple[st
     section = COMMENT_RE.sub("", section)  # template hints
 
     md.reset()
-    rendered = re.sub(r"</(?:p|li|h[1-6]|blockquote)>|<br\s*/?>", " ", md.convert(section))
+    rendered = join_list_items(md.convert(section))
+    rendered = re.sub(r"</(?:p|li|h[1-6]|blockquote)>|<br\s*/?>", " ", rendered)
     rendered = re.sub(r"<(?!/?code>)[^>]+>", "", rendered)  # drop every tag except <code>
     rendered = re.sub(r"\s+", " ", rendered).strip()
     if not re.sub(r"</?code>", "", rendered).strip():

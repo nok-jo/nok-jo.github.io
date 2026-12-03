@@ -241,7 +241,7 @@ ol {
   /* Regular site font (not monospace). Pinned left-to-right so the brackets
      are never mirrored, whatever the page direction. */
   font-family: var(--font-sans);
-  font-size: 1.05rem;
+  font-size: 1.5rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
@@ -580,13 +580,30 @@ ol {
 }
 
 .site-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s ease;
 }
 
 .site-footer__links a:hover {
-  color: var(--text);
+  color: var(--accent);
+}
+
+.site-footer__links .icon {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+/* On narrower screens the fixed back-to-top button sits where the footer links are
+   once the page is scrolled to the end, so the footer gets room below the links. */
+@media (max-width: 1360px) {
+  .site-footer {
+    padding-bottom: 84px;
+  }
 }
 
 /* --------------------------------------------------------------- Buttons */
