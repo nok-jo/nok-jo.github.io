@@ -101,10 +101,15 @@ class BuildError(Exception):
 
 @dataclass
 class Report:
-    """Problems found while reading the notes. Errors stop the build; warnings do not."""
+    """Problems found while reading the notes.
+
+    Errors stop the build. Warnings do not, except with --strict. Notices are only
+    information (for example a link to a note that is not written yet) and never stop it.
+    """
 
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
 
     @staticmethod
     def _where(path: Path, line: int | None) -> str:
@@ -115,6 +120,9 @@ class Report:
 
     def warn(self, path: Path, line: int | None, message: str) -> None:
         self.warnings.append(f"{self._where(path, line)}: {message}")
+
+    def notice(self, path: Path, line: int | None, message: str) -> None:
+        self.notices.append(f"{self._where(path, line)}: {message}")
 
 
 @dataclass
@@ -467,7 +475,7 @@ def resolve_wikilinks(
             report.error(note.path, lineno, f"[[{target}]] matches several notes, write {options}")
             return html.escape(label or target)
         if not found:
-            report.warn(note.path, lineno, f"[[{target}]] points to a note that does not exist yet")
+            report.notice(note.path, lineno, f"[[{target}]] points to a note that is not written yet")
             shown = html.escape(label or target)
             return f'<span class="wikilink wikilink--missing" title="هنوز نوشته نشده">{shown}</span>'
         linked = found[0]
@@ -798,6 +806,10 @@ def main(argv: list[str] | None = None) -> int:
         report.errors.extend(read_errors)
         process_notes(notes, vocabulary, report)
 
+        if report.notices:
+            print(f"{len(report.notices)} notice(s) (they never stop the build):", file=sys.stderr)
+            for message in report.notices:
+                print(f"  - {message}", file=sys.stderr)
         if report.warnings:
             print(f"{len(report.warnings)} warning(s):", file=sys.stderr)
             for message in report.warnings:
