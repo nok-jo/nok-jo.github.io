@@ -10,3 +10,4 @@ tags:
   - postgresql
   - concurrency
   - transaction
+  - select_for_update
