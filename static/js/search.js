@@ -85,7 +85,7 @@
 
   function loadIndex() {
     if (!loading) {
-      loading = fetch("/search-index.json")
+      loading = fetch(dialog.dataset.indexUrl || "/search-index.json")
         .then((response) => {
           if (!response.ok) throw new Error(response.status);
           return response.json();

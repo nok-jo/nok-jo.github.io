@@ -59,8 +59,8 @@
   <link rel="preload" href="/static/fonts/vazirmatn/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/vazirmatn/Vazirmatn-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/vazirmatn/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/style.css">
-  <link rel="stylesheet" href="/static/css/code.css">
+  <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/code.css') }}">
 </head>
 <body>
   {% include "_icons.html" %}
@@ -121,7 +121,7 @@
     </svg>
   </button>
 
-  <dialog class="search" id="search-dialog" aria-label="جستجو در یادداشت‌ها">
+  <dialog class="search" id="search-dialog" data-index-url="{{ search_index_url }}" aria-label="جستجو در یادداشت‌ها">
     <div class="search__bar">
       <svg class="icon search__icon" aria-hidden="true"><use href="#i-search"></use></svg>
       <input class="search__input" type="search" dir="auto" placeholder="جستجو در یادداشت‌ها…" autocomplete="off" spellcheck="false" aria-label="جستجو" aria-controls="search-results">
@@ -131,7 +131,7 @@
     <ul class="search__results" id="search-results" role="listbox" aria-label="نتایج جستجو"></ul>
   </dialog>
 
-  <script src="/static/js/script.js" defer></script>
-  <script src="/static/js/search.js" defer></script>
+  <script src="{{ asset('js/script.js') }}" defer></script>
+  <script src="{{ asset('js/search.js') }}" defer></script>
 </body>
 </html>

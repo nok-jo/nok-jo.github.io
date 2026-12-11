@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import difflib
+import hashlib
 import html
 import json
 import re
@@ -376,6 +377,41 @@ def collect_notes(content_dir: Path, categories: list[dict]) -> tuple[list[Note]
 # --------------------------------------------------------------------------
 
 
+def same_tab_hosts(cfg: dict) -> set[str]:
+    """Hosts whose links open in the same tab: this site and the author's portfolio."""
+    hosts: set[str] = set()
+    for url in (cfg["site"]["url"], cfg["author"]["portfolio_url"]):
+        host = (urlsplit(url).hostname or "").lower()
+        if host:
+            hosts.update({host, host.removeprefix("www."), "www." + host.removeprefix("www.")})
+    return hosts
+
+
+def external_links_in_new_tab(body_html: str, internal_hosts: set[str]) -> str:
+    """Links to other sites (sources, code on GitHub) open in a new tab, so readers keep this one."""
+
+    def fix(match: re.Match) -> str:
+        tag = match.group(0)
+        if re.search(r"\btarget\s*=", tag):  # the author already decided
+            return tag
+        href = re.search(r'\bhref\s*=\s*"([^"]*)"', tag)
+        if not href:
+            return tag
+        parts = urlsplit(html.unescape(href.group(1)))
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            return tag  # relative links, #anchors, mailto: ...
+        if parts.hostname.lower() in internal_hosts:
+            return tag
+        rel = re.search(r'\brel\s*=\s*"([^"]*)"', tag)
+        if rel and "noopener" not in rel.group(1).split():
+            tag = tag.replace(rel.group(0), f'rel="{rel.group(1)} noopener"')
+        elif not rel:
+            tag = tag[:-1] + ' rel="noopener">'
+        return tag[:-1] + ' target="_blank">'
+
+    return re.sub(r"<a\b[^>]*>", fix, body_html)
+
+
 def check_tags(note: Note, vocabulary: set[str], report: Report) -> None:
     if not note.tags:
         report.warn(note.path, None, "the note has no tags")
@@ -494,7 +530,7 @@ def resolve_wikilinks(
     return "".join(out)
 
 
-def process_notes(notes: list[Note], vocabulary: set[str], report: Report) -> None:
+def process_notes(notes: list[Note], vocabulary: set[str], report: Report, internal_hosts: set[str]) -> None:
     """Check every note, resolve its links and render its body."""
     md = make_markdown()
     by_slug: dict[str, list[Note]] = {}
@@ -515,7 +551,7 @@ def process_notes(notes: list[Note], vocabulary: set[str], report: Report) -> No
             report.errors.append(str(exc))
             continue
         md.reset()
-        note.body_html = md.convert(body_md)
+        note.body_html = external_links_in_new_tab(md.convert(body_md), internal_hosts)
         sections = [{"id": t["id"], "name": t["name"]} for t in md.toc_tokens if t["level"] == 2]
         note.toc = sections if len(sections) >= TOC_MIN_SECTIONS else []
 
@@ -532,6 +568,10 @@ def clean_dir(out_dir: Path, protected: list[Path]) -> None:
             raise BuildError(f"refusing to delete {out_dir}: it contains {path}")
     if out_dir.exists():
         shutil.rmtree(out_dir)
+
+
+def content_hash(data: bytes) -> str:
+    return hashlib.sha1(data).hexdigest()[:10]
 
 
 def write_page(path: Path, html: str) -> None:
@@ -757,7 +797,19 @@ def render_site(notes: list[Note], cfg: dict, out_dir: Path) -> None:
     shutil.copytree(static_dir, out_dir / "static")
     write_page(out_dir / "static" / "css" / "code.css", build_code_css())
 
-    write_page(out_dir / "search-index.json", build_search_index(notes, category_titles))
+    # Cache busting: a short hash of each file's content goes into its URL, so browsers
+    # and CDNs fetch a changed file at once instead of serving an old copy for minutes.
+    def asset(path: str) -> str:
+        file = out_dir / "static" / path
+        if not file.is_file():
+            raise BuildError(f"a template uses static/{path}, which does not exist")
+        return f"/static/{path}?v={content_hash(file.read_bytes())}"
+
+    env.globals["asset"] = asset
+
+    search_index = build_search_index(notes, category_titles)
+    write_page(out_dir / "search-index.json", search_index)
+    context["search_index_url"] = f"/search-index.json?v={content_hash(search_index.encode('utf-8'))}"
     write_page(out_dir / "sitemap.xml", build_sitemap(cfg, notes))
     write_page(out_dir / "robots.txt", build_robots(cfg))
     write_page(out_dir / "404.html", not_found_template.render(**context, meta=not_found_meta(cfg)))
@@ -804,7 +856,7 @@ def main(argv: list[str] | None = None) -> int:
         vocabulary = load_tags(ROOT / "tags.yaml")
         notes, read_errors = collect_notes(content_dir, cfg["categories"])
         report.errors.extend(read_errors)
-        process_notes(notes, vocabulary, report)
+        process_notes(notes, vocabulary, report, same_tab_hosts(cfg))
 
         if report.notices:
             print(f"{len(report.notices)} notice(s) (they never stop the build):", file=sys.stderr)
