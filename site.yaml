@@ -45,6 +45,9 @@ categories:
   - slug: testing
     title: تست‌نویسی
     description: چطور مطمئن بشیم کد درست کار می‌کنه.
+  - slug: ai
+    title: هوش مصنوعی
+    description: مفاهیم کار با هوش مصنوعی و مدل‌های زبانی.
   - slug: tools
     title: ابزارها
     description: ابزارهای روزمره‌ی برنامه‌نویسی؛ مثل Git و Docker.
